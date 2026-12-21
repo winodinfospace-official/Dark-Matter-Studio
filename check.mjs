@@ -8,7 +8,7 @@ const server=createPreview().listen(0,'127.0.0.1')
 await once(server,'listening')
 after(()=>server.close())
 const get=path=>fetch('http://127.0.0.1:'+server.address().port+'/'+path)
-const {categories,scenes}=await getContent()
+const {categories,scenes}=await getContent({})
 test('Catalogue records',()=>{
  assert.equal(categories.length,22)
  assert.equal(categories.filter(c=>c.sector==='Commercial').length,8)
@@ -33,4 +33,14 @@ for(const file of ['manrope.woff2','inter.woff2','style.css','app.js','content.m
  })
 }
 test('private files excluded',async()=>assert.equal((await get('server.mjs')).status,404))
+
+test('Supabase catalogue and fallback',async()=>{
+ const config={url:'https://example.supabase.co',publishableKey:'sb_publishable_test'}
+ const remote=categories.slice(0,1)
+ const result=await getContent(config,async()=>Response.json(remote))
+ assert.deepEqual(result.categories,remote)
+ const fallback=await getContent(config,async()=>new Response(null,{status:503}))
+ assert.deepEqual(fallback.categories,categories)
+ assert.deepEqual((await getContent(config,async()=>Response.json([]))).categories,[])
+})
 
